@@ -43,11 +43,18 @@ extern int pomoRoundCounter;
 extern int pomoTotalDuration; 
 
 // 解答之書變數
-extern bool isAnswerRevealed;     
-extern const char* currentAnswer; 
-extern const char* const answers_pool[]; 
-extern const int answers_count;   
-extern const unsigned char image_book_bits[]; 
+extern volatile AnswerState answerState;
+extern const char* currentAnswer;
+extern const char* const answers_pool[];
+extern const int answers_count;
+extern const unsigned char image_book_bits[];
+
+// 拉霸動畫變數
+extern int slotTargetIndex;
+extern int slotDisplayIndex;
+extern unsigned long slotStartTime;
+extern float slotOffset;
+extern float slotSpeed;
 
 // --- [新增] 音樂播放器狀態變數 ---
 enum MusicSelection {

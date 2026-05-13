@@ -50,7 +50,12 @@ static const unsigned char image_fill_next[] = {
 };
 
 // [解答之書]
-extern const unsigned char image_book_bits[]; 
+extern const unsigned char image_book_bits[];
+
+// 拉霸動畫參數
+static const float SLOT_DECEL_RATE    = 0.97f;
+static const float SLOT_SNAP_THRESHOLD = 0.3f;
+static const int   SLOT_LINE_HEIGHT   = 20;
 
 const char* weekDays[7] = {"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"};
 bool colon_switch = false;
@@ -265,40 +270,78 @@ void drawPomodoroRunning() {
 }
 
 // 5. Draw Answer Page
+static void drawAnswerText(const char* text, int centerY) {
+    String str = String(text);
+    int totalW = u8g2_gfx.getUTF8Width(str.c_str());
+    if (totalW <= 120) {
+        int x = (128 - totalW) / 2;
+        u8g2_gfx.setCursor(x, centerY); u8g2_gfx.print(str);
+    } else {
+        int splitIndex = -1;
+        for (int i = 0; i < (int)str.length(); i++) {
+            if (str[i] == ' ') {
+                String sub = str.substring(0, i);
+                if (u8g2_gfx.getUTF8Width(sub.c_str()) < 124) splitIndex = i; else break;
+            }
+        }
+        if (splitIndex == -1) splitIndex = str.lastIndexOf(' ');
+        String line1 = str.substring(0, splitIndex);
+        String line2 = str.substring(splitIndex + 1);
+        int w1 = u8g2_gfx.getUTF8Width(line1.c_str());
+        u8g2_gfx.setCursor((128 - w1) / 2, centerY - 8); u8g2_gfx.print(line1);
+        int w2 = u8g2_gfx.getUTF8Width(line2.c_str());
+        u8g2_gfx.setCursor((128 - w2) / 2, centerY + 12); u8g2_gfx.print(line2);
+    }
+}
+
 void drawAnswerPage() {
     display.clearDisplay();
     u8g2_gfx.setForegroundColor(SH110X_WHITE);
-    u8g2_gfx.setFontMode(1); 
+    u8g2_gfx.setFontMode(1);
 
-    if (!isAnswerRevealed) {
+    if (answerState == ANSWER_IDLE) {
         u8g2_gfx.setFont(u8g2_font_6x10_tr);
         u8g2_gfx.drawStr(19, 11, "Book of Answers");
         u8g2_gfx.drawStr(37, 62, "Press [R]");
         display.drawXBitmap(33, 13, image_book_bits, 59, 40, SH110X_WHITE);
-    } 
-    else {
-        u8g2_gfx.setFont(u8g2_font_ncenB12_tr); 
-        String str = String(currentAnswer);
-        int totalW = u8g2_gfx.getUTF8Width(str.c_str());
-        if (totalW <= 120) {
-            int x = (128 - totalW) / 2;
-            u8g2_gfx.setCursor(x, 40); u8g2_gfx.print(str);
-        } else {
-            int splitIndex = -1;
-            for (int i = 0; i < str.length(); i++) {
-                if (str[i] == ' ') {
-                    String sub = str.substring(0, i);
-                    if (u8g2_gfx.getUTF8Width(sub.c_str()) < 124) splitIndex = i; else break;
-                }
-            }
-            if (splitIndex == -1) splitIndex = str.lastIndexOf(' ');
-            String line1 = str.substring(0, splitIndex);
-            String line2 = str.substring(splitIndex + 1);
-            int w1 = u8g2_gfx.getUTF8Width(line1.c_str());
-            u8g2_gfx.setCursor((128 - w1) / 2, 32); u8g2_gfx.print(line1);
-            int w2 = u8g2_gfx.getUTF8Width(line2.c_str());
-            u8g2_gfx.setCursor((128 - w2) / 2, 52); u8g2_gfx.print(line2);
+    }
+    else if (answerState == ANSWER_SPINNING) {
+        slotOffset += slotSpeed;
+        slotSpeed *= SLOT_DECEL_RATE;
+
+        while (slotOffset >= SLOT_LINE_HEIGHT) {
+            slotOffset -= SLOT_LINE_HEIGHT;
+            slotDisplayIndex = (slotDisplayIndex + 1) % answers_count;
         }
+
+        u8g2_gfx.setFont(u8g2_font_ncenB12_tr);
+        int centerY = 32 + 7;
+        int pixShift = (int)slotOffset;
+
+        for (int i = -2; i <= 2; i++) {
+            int idx = ((slotDisplayIndex + i) % answers_count + answers_count) % answers_count;
+            int yPos = centerY + (i * SLOT_LINE_HEIGHT) - pixShift;
+            if (yPos > -14 && yPos < 78) {
+                const char* txt = answers_pool[idx];
+                int tw = u8g2_gfx.getUTF8Width(txt);
+                int tx = (128 - tw) / 2;
+                u8g2_gfx.setCursor(tx, yPos);
+                u8g2_gfx.print(txt);
+            }
+        }
+
+        display.drawFastHLine(10, 28, 108, SH110X_WHITE);
+        display.drawFastHLine(10, 44, 108, SH110X_WHITE);
+
+        if (slotSpeed < SLOT_SNAP_THRESHOLD) {
+            slotDisplayIndex = slotTargetIndex;
+            answerState = ANSWER_REVEALED;
+            isUpdateRequired = true;
+        }
+    }
+    else {
+        u8g2_gfx.setFont(u8g2_font_ncenB12_tr);
+        drawAnswerText(currentAnswer, 40);
         u8g2_gfx.setFont(u8g2_font_6x10_tr);
         u8g2_gfx.drawStr(15, 63, "[L]");
         display.drawXBitmap(3, 57, image_arrow_curved_left_down_bits, 8, 5, SH110X_WHITE);
@@ -346,8 +389,13 @@ void TaskUICode(void * parameter) {
                 }
                 break;
             case MODE_ANSWER:
-                if (isUpdateRequired) { drawAnswerPage(); isUpdateRequired = false; }
-                break;    
+                if (answerState == ANSWER_SPINNING) {
+                    drawAnswerPage();
+                } else if (isUpdateRequired) {
+                    drawAnswerPage();
+                    isUpdateRequired = false;
+                }
+                break;
         }
         vTaskDelay(pdMS_TO_TICKS(16)); 
     }

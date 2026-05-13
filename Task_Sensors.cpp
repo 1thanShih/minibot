@@ -28,7 +28,7 @@ void handleBtnLClick() {
 
     // [解答之書] 返回
     if (currentMode == MODE_ANSWER) {
-        isAnswerRevealed = false; 
+        answerState = ANSWER_IDLE;
     }
 
     // [音樂模式] 特殊處理：如果在調音量，按左鍵視為「確認/退出」
@@ -49,7 +49,7 @@ void handleBtnLClick() {
 
     // 重置各模式狀態
     if (currentMode == MODE_POMODORO) pomoState = POMO_SETUP_WORK;
-    if (currentMode == MODE_ANSWER) isAnswerRevealed = false;
+    if (currentMode == MODE_ANSWER) answerState = ANSWER_IDLE;
     
     // [新增] 進入音樂模式時，重置為選中 Play
     if (currentMode == MODE_MUSIC) {
@@ -65,7 +65,7 @@ void handleBtnLLongPress() {
     currentMode = MODE_EYES;
     myDFPlayer.stop(); // 停止鈴聲/音樂
     isMusicPlaying = false;
-    isAnswerRevealed = false; 
+    answerState = ANSWER_IDLE;
     isUpdateRequired = true;
 }
 
@@ -141,10 +141,14 @@ void handleBtnRClick() {
         }
     }
     else if (currentMode == MODE_ANSWER) {
-        if (!isAnswerRevealed) {
-            int randomIndex = random(0, answers_count);
-            currentAnswer = answers_pool[randomIndex];
-            isAnswerRevealed = true;
+        if (answerState == ANSWER_IDLE) {
+            slotTargetIndex = random(0, answers_count);
+            currentAnswer = answers_pool[slotTargetIndex];
+            slotDisplayIndex = random(0, answers_count);
+            slotSpeed = 12.0f;
+            slotOffset = 0.0f;
+            slotStartTime = millis();
+            answerState = ANSWER_SPINNING;
             isUpdateRequired = true;
         }
     }

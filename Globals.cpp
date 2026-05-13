@@ -35,9 +35,14 @@ long pomoTimerSeconds = 0;
 int pomoRoundCounter = 0;
 int pomoTotalDuration = 0;
 
-// --- [新增] 解答之書變數初始化 ---
-bool isAnswerRevealed = false;
+// --- 解答之書變數初始化 ---
+volatile AnswerState answerState = ANSWER_IDLE;
 const char* currentAnswer = "";
+int slotTargetIndex = 0;
+int slotDisplayIndex = 0;
+unsigned long slotStartTime = 0;
+float slotOffset = 0.0f;
+float slotSpeed = 0.0f;
 
 // 書本圖示 (來自你的 Lopaka 設計)
 const unsigned char image_book_bits[] PROGMEM = {
@@ -63,7 +68,7 @@ const unsigned char image_book_bits[] PROGMEM = {
   0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00
 };
 
-// 200 句解答 (存於 PROGMEM 以節省 RAM)
+// 320 句解答 (存於 PROGMEM 以節省 RAM)
 const char* const answers_pool[] PROGMEM = {
     "Yes", "No", "Ask again later", "Maybe", "Absolutely",
     "Don't bet on it", "Focus and ask", "It is certain", "Very likely", "Not now",
@@ -103,7 +108,35 @@ const char* const answers_pool[] PROGMEM = {
     "Yes, please", "No, thanks", "Maybe later", "Right away", "Eventually",
     "Within weeks", "Within months", "Years away", "Any moment", "Never ever",
     "For sure", "I doubt it", "Who knows?", "Only you know", "Ask nature",
-    "Look within", "Look without", "Seek truth", "Find peace", "Create joy"
+    "Look within", "Look without", "Seek truth", "Find peace", "Create joy",
+    // --- 新增答案 ---
+    "Stars align", "Without doubt", "Signs say yes", "Not a chance", "Think again",
+    "Wrong time", "Hard no", "Soft yes", "Next week", "In due time",
+    "Before sunrise", "After the storm", "Take the leap", "Stay grounded", "Build slowly",
+    "Move fast", "The moon knows", "Ask the wind", "Silence answers", "Stars whisper",
+    "You already know", "Trust your gut", "Listen deeper", "Feel it out", "Make a list",
+    "Call someone", "Write it down", "Read more", "Observe first", "Then decide",
+    "One step", "Two steps back", "Leap of faith", "Steady pace", "Full speed",
+    "Half measure", "Double down", "Triple check", "First ask why", "Then ask how",
+    "Not this way", "Try another way", "Third option", "Hidden path", "Open door",
+    "Closed chapter", "Fresh page", "Blank slate", "Old wisdom", "New idea",
+    "Bold move", "Quiet power", "Gentle force", "Iron will", "Soft touch",
+    "Bright side", "Dark horse", "Rising tide", "Calm waters", "Deep breath",
+    "Eyes open", "Heart ready", "Mind sharp", "Soul knows", "Body says rest",
+    "Time heals", "Time reveals", "Time is now", "Time will tell", "No rush",
+    "Green light", "Red flag", "Yellow light", "Blue sky ahead", "Storm first",
+    "Rain then sun", "Snow melts", "Spring comes", "Summer peak", "Autumn wisdom",
+    "Winter rest", "Dawn breaks", "Dusk settles", "Midnight truth", "Noon clarity",
+    "Embrace it", "Release it", "Cherish this", "Guard it well", "Share freely",
+    "Stand firm", "Bend a little", "Stretch further", "Pull back", "Push through",
+    "Rise above", "Dig deeper", "Aim higher", "Look further", "Think bigger",
+    "Stay humble", "Stay hungry", "Stay curious", "Stay awake", "Stay present",
+    "Almost there", "Long way still", "Halfway done", "Just begun", "Nearly over",
+    "Begin again", "End well", "Finish strong", "Start small", "Dream large",
+    "Tiny steps", "Giant leap", "Measured pace", "Wild run", "Quiet walk",
+    "Sing loud", "Whisper soft", "Shout yes", "Murmur no", "Say nothing",
+    "Pure chance", "Calculated risk", "Safe bet", "Long shot", "Sure win",
+    "Surprise ahead", "Expected turn", "Plot twist", "Happy ending", "New chapter"
 };
 
 const int answers_count = sizeof(answers_pool) / sizeof(answers_pool[0]);

@@ -45,6 +45,13 @@ enum AppMode {
     MODE_ANSWER     // [新增] 解答之書
 };
 
+// --- 解答之書動畫狀態 ---
+enum AnswerState {
+    ANSWER_IDLE,      // 顯示書本，等待 btnR
+    ANSWER_SPINNING,  // 拉霸動畫進行中
+    ANSWER_REVEALED   // 顯示最終答案
+};
+
 // --- [新增] 番茄鐘內部狀態 ---
 enum PomoState {
     POMO_SETUP_WORK,   // 設定工作時間
